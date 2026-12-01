@@ -16,63 +16,55 @@ import {
   Pause,
   RotateCcw,
   Settings,
-  Sparkles,
   CheckCircle2,
   X,
   FileText,
   Layers,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { CelebrationOverlay } from "@/components/CelebrationOverlay";
-import {
-  isSfxEnabled,
-  playSfx,
-  setSfxEnabled,
-  triggerCelebration,
-} from "@/lib/fx";
+import { triggerCelebration } from "@/lib/fx";
 import type { SkillType } from "@/lib/types";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Tổng quan", icon: LayoutDashboard },
-  { href: "/foundation", label: "Nhập môn (0→A1)", icon: GraduationCap },
+  { href: "/", label: "Hôm nay", icon: LayoutDashboard },
+  { href: "/foundation", label: "Nhập môn (Số 0)", icon: GraduationCap },
+  { href: "/vocab", label: "Từ vựng", icon: BookOpen },
+  { href: "/listening", label: "Luyện Nghe", icon: Headphones },
+  { href: "/reading", label: "Luyện Đọc", icon: FileText },
+  { href: "/speaking", label: "Luyện Nói AI", icon: Mic },
+  { href: "/writing", label: "Luyện Viết AI", icon: PenTool },
   { href: "/roadmap", label: "Lộ trình 650", icon: Compass },
-  { href: "/vocab", label: "Từ vựng SRS", icon: BookOpen },
-  { href: "/listening", label: "Listening", icon: Headphones },
-  { href: "/reading", label: "Reading", icon: FileText },
-  { href: "/speaking", label: "Speaking AI", icon: Mic },
-  { href: "/writing", label: "Writing AI", icon: PenTool },
   { href: "/settings", label: "Cài đặt", icon: Settings },
 ];
 
 const PRACTICE_SKILLS = [
   {
     href: "/listening",
-    label: "Listening (Part 1–4)",
-    desc: "Nghe theo Part & chép chính tả",
+    label: "1. Luyện Nghe (Listening)",
+    desc: "Có loa đọc chậm 0.75x & bản dịch tiếng Việt",
     icon: Headphones,
-    color: "text-sky-600 bg-sky-50",
+    color: "text-sky-700 bg-sky-50 border-sky-200",
   },
   {
     href: "/reading",
-    label: "Reading (Part 5–7)",
-    desc: "Ngữ pháp & đọc hiểu bấm giờ",
+    label: "2. Luyện Đọc (Reading)",
+    desc: "Ngữ pháp & đọc hiểu giải thích chi tiết",
     icon: FileText,
-    color: "text-indigo-600 bg-indigo-50",
+    color: "text-indigo-700 bg-indigo-50 border-indigo-200",
   },
   {
     href: "/speaking",
-    label: "Speaking AI",
-    desc: "Thu âm & chấm phát âm 0–200",
+    label: "3. Luyện Nói (Speaking AI)",
+    desc: "Nghe mẫu, thu âm & AI sửa phát âm",
     icon: Mic,
-    color: "text-orange-600 bg-orange-50",
+    color: "text-orange-700 bg-orange-50 border-orange-200",
   },
   {
     href: "/writing",
-    label: "Writing AI",
-    desc: "Viết câu, Email & sửa lỗi chi tiết",
+    label: "4. Luyện Viết (Writing AI)",
+    desc: "Viết câu ngắn, email & AI sửa từng lỗi",
     icon: PenTool,
-    color: "text-emerald-600 bg-emerald-50",
+    color: "text-emerald-700 bg-emerald-50 border-emerald-200",
   },
 ];
 
@@ -87,20 +79,8 @@ function inferSkillFromPath(pathname: string): SkillType {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [skillsSheetOpen, setSkillsSheetOpen] = useState(false);
-  const [sfxOn, setSfxOn] = useState(true);
 
-  useEffect(() => {
-    setSfxOn(isSfxEnabled());
-  }, []);
-
-  const toggleSfx = () => {
-    const next = !sfxOn;
-    setSfxOn(next);
-    setSfxEnabled(next);
-    if (next) playSfx("pop");
-  };
-
-  // Study timer accessible on both desktop sidebar and mobile top bar
+  // Desktop sidebar timer
   const [timerRunning, setTimerRunning] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -108,12 +88,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     streak: number;
     todayMinutes: number;
     dailyGoal: number;
-    aiConfigured: boolean;
   }>({
     streak: 0,
     todayMinutes: 0,
     dailyGoal: 150,
-    aiConfigured: false,
   });
 
   const refreshHeader = async () => {
@@ -125,7 +103,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         streak: data.profile?.streak_days ?? 0,
         todayMinutes: data.todayTotalMinutes ?? 0,
         dailyGoal: data.profile?.daily_minutes_goal ?? 150,
-        aiConfigured: Boolean(data.aiConfigured),
       });
     } catch {
       // Ignore transient network errors
@@ -161,10 +138,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       });
       if (res.ok) {
         setElapsedSeconds(0);
-        setSavedNotice(`+${mins}p`);
+        setSavedNotice(`Đã lưu +${mins} phút`);
         triggerCelebration({
           xp: mins * 5,
-          label: `Hoàn thành ${mins} phút tập trung!`,
+          label: `Hoàn thành ${mins} phút học!`,
           confetti: true,
           sound: "celebrate",
         });
@@ -178,10 +155,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const ss = String(elapsedSeconds % 60).padStart(2, "0");
-  const progressPct = Math.min(
-    100,
-    Math.round((headerMeta.todayMinutes / Math.max(1, headerMeta.dailyGoal)) * 100)
-  );
   const isPracticeRoute =
     pathname.startsWith("/listening") ||
     pathname.startsWith("/reading") ||
@@ -191,17 +164,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50">
       <CelebrationOverlay />
+
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="px-5 py-5 border-b border-slate-100 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-sm tracking-tight">
+          <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-sm">
             650
           </div>
           <div>
             <p className="font-bold text-slate-900 leading-tight">
               TOEIC 650 Studio
             </p>
-            <p className="text-xs text-slate-500">Từ số 0 • 4 Kỹ năng AI</p>
+            <p className="text-xs text-slate-500">Học từ số 0 • 4 Kỹ năng</p>
           </div>
         </div>
 
@@ -219,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                   active
                     ? "bg-teal-50 text-teal-800 border border-teal-200/70"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -236,12 +210,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {/* Sidebar Study Timer Card */}
-        <div className="p-4 border-t border-slate-100 space-y-3">
+        {/* Desktop Study Timer */}
+        <div className="p-4 border-t border-slate-100">
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
             <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
               <span>Đồng hồ học tập</span>
-              <span className="font-mono-num font-semibold text-teal-700">
+              <span className="font-mono-num font-bold text-teal-700">
                 {mm}:{ss}
               </span>
             </div>
@@ -249,7 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setTimerRunning((r) => !r)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium py-1.5 px-2 transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold py-2 px-2"
               >
                 {timerRunning ? (
                   <>
@@ -257,7 +231,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </>
                 ) : (
                   <>
-                    <Play className="w-3.5 h-3.5" /> Bắt đầu
+                    <Play className="w-3.5 h-3.5" /> Bấm giờ
                   </>
                 )}
               </button>
@@ -265,7 +239,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={handleSaveTimerSession}
-                  className="inline-flex items-center justify-center rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-medium py-1.5 px-2.5 transition-colors"
+                  className="rounded-lg bg-orange-600 text-white text-xs font-semibold py-2 px-2.5"
                 >
                   Lưu
                 </button>
@@ -278,163 +252,87 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setElapsedSeconds(0);
                   }}
                   aria-label="Đặt lại đồng hồ"
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 transition-colors"
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-200"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
             {savedNotice && (
-              <p className="mt-2 text-xs text-teal-700 font-medium flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Đã lưu {savedNotice}
+              <p className="mt-2 text-xs text-teal-700 font-semibold flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" /> {savedNotice}
               </p>
             )}
-          </div>
-
-          <div className="flex items-center justify-between text-xs px-1">
-            <span className="inline-flex items-center gap-1.5 text-slate-600">
-              <Sparkles
-                className={`w-3.5 h-3.5 ${
-                  headerMeta.aiConfigured ? "text-teal-600" : "text-amber-500"
-                }`}
-              />
-              {headerMeta.aiConfigured ? "Gemini AI sẵn sàng" : "AI chế độ Demo"}
-            </span>
-            <Link
-              href="/settings"
-              className="text-teal-700 hover:underline font-medium"
-            >
-              Cấu hình
-            </Link>
           </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
-        {/* Top Bar (Mobile-optimized with 1-tap Study Timer) */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link href="/" className="lg:hidden flex items-center gap-2 shrink-0">
-              <span className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold text-xs">
-                650
-              </span>
-            </Link>
-            <div className="hidden sm:flex items-center gap-3 text-xs text-slate-600">
-              <span>Mục tiêu hôm nay:</span>
-              <div className="w-28 h-2 rounded-full bg-slate-200 overflow-hidden">
-                <div
-                  className="h-full bg-teal-600 transition-all duration-300"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <span className="font-mono-num font-semibold text-slate-900">
-                {headerMeta.todayMinutes}/{headerMeta.dailyGoal}p
-              </span>
-            </div>
-            <div className="sm:hidden text-xs font-mono-num font-bold text-slate-800">
-              {headerMeta.todayMinutes}/{headerMeta.dailyGoal}p
-            </div>
-          </div>
+        {/* Clean Minimal Top Header */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 h-14 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="lg:hidden w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center font-extrabold text-xs">
+              650
+            </span>
+            <span className="font-extrabold text-slate-900 text-sm sm:text-base">
+              TOEIC 650
+            </span>
+          </Link>
 
           <div className="flex items-center gap-2">
-            {/* Mobile Compact Timer Pill */}
-            <div className="lg:hidden flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2 py-1">
-              <button
-                type="button"
-                onClick={() => setTimerRunning((r) => !r)}
-                aria-label={timerRunning ? "Tạm dừng đồng hồ" : "Bắt đầu bấm giờ học"}
-                className="inline-flex items-center gap-1 text-xs font-mono-num font-bold text-teal-800 px-1"
-              >
-                {timerRunning ? (
-                  <Pause className="w-3.5 h-3.5 text-teal-700" />
-                ) : (
-                  <Play className="w-3.5 h-3.5 text-teal-700" />
-                )}
-                <span>{mm}:{ss}</span>
-              </button>
-              {elapsedSeconds >= 10 && (
-                <button
-                  type="button"
-                  onClick={handleSaveTimerSession}
-                  className="rounded-full bg-orange-600 text-white text-[11px] font-bold px-2 py-0.5"
-                >
-                  Lưu
-                </button>
-              )}
-              {savedNotice && (
-                <span className="text-[11px] font-bold text-emerald-700">
-                  {savedNotice}
-                </span>
-              )}
-            </div>
+            <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-xs font-mono-num font-bold text-teal-800">
+              {headerMeta.todayMinutes}/{headerMeta.dailyGoal} phút
+            </span>
 
-            <button
-              type="button"
-              onClick={toggleSfx}
-              aria-label={sfxOn ? "Tắt âm thanh hiệu ứng" : "Bật âm thanh hiệu ứng"}
-              title={sfxOn ? "Đang bật âm thanh hiệu ứng" : "Đã tắt âm thanh hiệu ứng"}
-              className={`p-2 rounded-lg transition-colors ${
-                sfxOn
-                  ? "text-teal-700 bg-teal-50/70 hover:bg-teal-100"
-                  : "text-slate-400 hover:bg-slate-100"
-              }`}
-            >
-              {sfxOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-
-            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-xs font-bold">
               <Flame className="w-3.5 h-3.5 text-orange-500" />
               <span className="font-mono-num">{headerMeta.streak}</span>
-            </div>
+            </span>
 
             <Link
               href="/settings"
               aria-label="Cài đặt"
-              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              className="lg:hidden min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-5 h-5" />
             </Link>
           </div>
         </header>
 
         <main
           key={pathname}
-          className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto animate-enter"
+          className="flex-1 px-4 py-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-5xl w-full mx-auto animate-enter"
         >
           {children}
         </main>
       </div>
 
-      {/* Mobile 4-Skills Bottom Sheet */}
+      {/* Mobile 4-Skills Clean Bottom Sheet */}
       {skillsSheetOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] flex items-end"
+          className="lg:hidden fixed inset-0 z-40 bg-slate-900/45 flex items-end"
           onClick={() => setSkillsSheetOpen(false)}
         >
           <div
-            className="w-full bg-white rounded-t-3xl p-5 pb-8 space-y-4 border-t border-slate-200"
+            className="w-full bg-white rounded-t-3xl p-5 pb-8 space-y-3.5 border-t border-slate-200 animate-enter"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <div>
-                <p className="font-bold text-base text-slate-900">
-                  Chọn kỹ năng luyện thi TOEIC
-                </p>
-                <p className="text-xs text-slate-500">
-                  Luyện từng phần Nghe – Đọc – Nói – Viết có AI chấm chữa
-                </p>
-              </div>
+              <p className="font-extrabold text-base text-slate-900">
+                Chọn phần Luyện thi
+              </p>
               <button
                 type="button"
                 onClick={() => setSkillsSheetOpen(false)}
                 aria-label="Đóng"
-                className="p-2 rounded-full bg-slate-100 text-slate-600"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-full bg-slate-100 text-slate-700"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-2.5">
+
+            <div className="space-y-2.5">
               {PRACTICE_SKILLS.map((sk) => {
                 const Icon = sk.icon;
                 return (
@@ -442,18 +340,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={sk.href}
                     href={sk.href}
                     onClick={() => setSkillsSheetOpen(false)}
-                    className="flex items-center gap-3.5 rounded-2xl border border-slate-200 p-3.5 hover:border-teal-400 active:bg-slate-50"
+                    className="flex items-center gap-3.5 rounded-2xl border border-slate-200 p-4 active:bg-slate-50"
                   >
                     <div
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${sk.color}`}
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${sk.color}`}
                     >
-                      <Icon className="w-5 h-5" />
+                      <Icon className="w-6 h-6" />
                     </div>
                     <div>
-                      <p className="font-bold text-sm text-slate-900">
+                      <p className="font-bold text-base text-slate-900">
                         {sk.label}
                       </p>
-                      <p className="text-xs text-slate-500">{sk.desc}</p>
+                      <p className="text-xs text-slate-600">{sk.desc}</p>
                     </div>
                   </Link>
                 );
@@ -463,16 +361,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Mobile Thumb-Friendly Bottom Navigation Bar (5 Tabs) */}
+      {/* Mobile Bottom Navigation Bar (5 Big, Clear Tabs) */}
       <nav
         aria-label="Thanh điều hướng di động"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-5 gap-1">
           <Link
             href="/"
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl min-h-[48px] text-[11px] font-semibold ${
-              pathname === "/" ? "text-teal-700 bg-teal-50/70" : "text-slate-500"
+            className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl text-xs font-bold ${
+              pathname === "/" ? "text-teal-700 bg-teal-50" : "text-slate-500"
             }`}
           >
             <LayoutDashboard className="w-5 h-5 mb-0.5" />
@@ -481,9 +379,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <Link
             href="/foundation"
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl min-h-[48px] text-[11px] font-semibold ${
+            className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl text-xs font-bold ${
               pathname.startsWith("/foundation")
-                ? "text-teal-700 bg-teal-50/70"
+                ? "text-teal-700 bg-teal-50"
                 : "text-slate-500"
             }`}
           >
@@ -493,9 +391,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <Link
             href="/vocab"
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl min-h-[48px] text-[11px] font-semibold ${
+            className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl text-xs font-bold ${
               pathname.startsWith("/vocab")
-                ? "text-teal-700 bg-teal-50/70"
+                ? "text-teal-700 bg-teal-50"
                 : "text-slate-500"
             }`}
           >
@@ -506,21 +404,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setSkillsSheetOpen(true)}
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl min-h-[48px] text-[11px] font-semibold ${
+            className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl text-xs font-bold ${
               isPracticeRoute || skillsSheetOpen
-                ? "text-teal-700 bg-teal-50/70"
+                ? "text-teal-700 bg-teal-50"
                 : "text-slate-500"
             }`}
           >
             <Layers className="w-5 h-5 mb-0.5" />
-            <span>4 Kỹ năng</span>
+            <span>Luyện thi</span>
           </button>
 
           <Link
             href="/roadmap"
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl min-h-[48px] text-[11px] font-semibold ${
+            className={`flex flex-col items-center justify-center min-h-[52px] rounded-xl text-xs font-bold ${
               pathname.startsWith("/roadmap")
-                ? "text-teal-700 bg-teal-50/70"
+                ? "text-teal-700 bg-teal-50"
                 : "text-slate-500"
             }`}
           >

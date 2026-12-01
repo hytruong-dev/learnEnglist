@@ -2,17 +2,15 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  BookOpen,
   CheckCircle2,
-  Plus,
-  RotateCw,
-  Search,
-  Sparkles,
-  Volume2,
+  Eye,
   Loader2,
+  Plus,
+  Search,
 } from "lucide-react";
 import { getMasteryStatus } from "@/lib/srs";
-import { playSfx, triggerCelebration } from "@/lib/fx";
+import { triggerCelebration } from "@/lib/fx";
+import { SpeakerButton } from "@/lib/speak";
 import type { VocabItem } from "@/lib/types";
 
 const TOPICS = [
@@ -30,7 +28,7 @@ export default function VocabPage() {
   const [items, setItems] = useState<VocabItem[]>([]);
   const [dueQueue, setDueQueue] = useState<VocabItem[]>([]);
   const [mode, setMode] = useState<"flashcard" | "library">("flashcard");
-  const [flipped, setFlipped] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const [topic, setTopic] = useState("all");
   const [search, setSearch] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -64,15 +62,6 @@ export default function VocabPage() {
 
   const activeCard = dueQueue[0] || null;
 
-  const speakWord = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-US";
-    utter.rate = 0.95;
-    window.speechSynthesis.speak(utter);
-  };
-
   const handleRate = useCallback(
     async (rating: 1 | 2 | 3 | 4) => {
       if (!activeCard || submittingReview) return;
@@ -84,21 +73,15 @@ export default function VocabPage() {
           body: JSON.stringify({ rating }),
         });
         if (res.ok) {
-          const nextReviewed = reviewedCount + 1;
-          setReviewedCount(nextReviewed);
-          const xpEarned = rating === 4 ? 15 : rating === 3 ? 10 : 5;
+          const nextCount = reviewedCount + 1;
+          setReviewedCount(nextCount);
           triggerCelebration({
-            xp: xpEarned,
-            label:
-              rating === 4
-                ? "Nhớ siêu nhanh!"
-                : rating === 3
-                  ? "Chuẩn SM-2!"
-                  : undefined,
-            confetti: nextReviewed % 5 === 0 || dueQueue.length <= 1,
+            xp: rating >= 3 ? 10 : 5,
+            label: rating >= 3 ? "Đã ghi nhớ!" : undefined,
+            confetti: nextCount % 5 === 0 || dueQueue.length <= 1,
             sound: rating >= 3 ? "success" : "pop",
           });
-          setFlipped(false);
+          setRevealed(false);
           await loadVocab();
         }
       } finally {
@@ -107,28 +90,6 @@ export default function VocabPage() {
     },
     [activeCard, submittingReview, loadVocab, reviewedCount, dueQueue.length]
   );
-
-  // Keyboard shortcuts for smooth daily SRS practice
-  useEffect(() => {
-    if (mode !== "flashcard" || showAddForm) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
-      if (e.code === "Space") {
-        e.preventDefault();
-        playSfx("flip");
-        setFlipped((f) => !f);
-      } else if (flipped && ["1", "2", "3", "4"].includes(e.key)) {
-        handleRate(Number(e.key) as 1 | 2 | 3 | 4);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, flipped, showAddForm, handleRate]);
 
   const handleAddWord = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,7 +109,7 @@ export default function VocabPage() {
         setNewWord("");
         setNewMeaning("");
         setShowAddForm(false);
-        setToast("Đã lưu từ mới vào bộ thẻ SRS!");
+        setToast("Đã thêm từ mới vào danh sách học!");
         setTimeout(() => setToast(null), 3000);
         await loadVocab();
       }
@@ -159,9 +120,6 @@ export default function VocabPage() {
 
   const masteredCount = items.filter(
     (v) => getMasteryStatus(v) === "mastered"
-  ).length;
-  const learningCount = items.filter(
-    (v) => getMasteryStatus(v) === "learning"
   ).length;
 
   const filteredItems = items.filter((v) => {
@@ -175,310 +133,253 @@ export default function VocabPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="max-w-xl mx-auto space-y-4">
+      {/* Simple Top Header */}
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Từ vựng TOEIC 650 (Lặp lại ngắt quãng SRS)
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+            Học Từ Vựng
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Cần ôn hôm nay:{" "}
-            <strong className="text-orange-700 font-mono-num">
-              {dueQueue.length} thẻ
+          <p className="text-xs sm:text-sm text-slate-600">
+            Cần học hôm nay:{" "}
+            <strong className="text-orange-600 font-mono-num">
+              {dueQueue.length} từ
             </strong>{" "}
-            • Thành thạo:{" "}
-            <strong className="text-teal-700 font-mono-num">
-              {masteredCount}/{items.length}
-            </strong>{" "}
-            • Đang nhớ:{" "}
-            <strong className="text-slate-900 font-mono-num">
-              {learningCount}
-            </strong>
+            • Đã thuộc: <strong>{masteredCount}</strong>
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
-            <button
-              type="button"
-              onClick={() => setMode("flashcard")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                mode === "flashcard"
-                  ? "bg-white text-slate-900"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Ôn Flashcard ({dueQueue.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("library")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                mode === "library"
-                  ? "bg-white text-slate-900"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Kho từ ({items.length})
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={() => setShowAddForm((v) => !v)}
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-teal-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2"
+        >
+          <Plus className="w-4 h-4" /> Thêm từ
+        </button>
+      </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3.5 py-2.5 transition-colors"
-          >
-            <Plus className="w-4 h-4" /> Thêm từ mới
-          </button>
-        </div>
+      {/* Mode Switch (2 Big Tabs) */}
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+        <button
+          type="button"
+          onClick={() => setMode("flashcard")}
+          className={`min-h-[44px] rounded-xl text-sm font-bold transition-colors ${
+            mode === "flashcard"
+              ? "bg-white text-teal-800 shadow-xs"
+              : "text-slate-600"
+          }`}
+        >
+          Học thẻ ({dueQueue.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("library")}
+          className={`min-h-[44px] rounded-xl text-sm font-bold transition-colors ${
+            mode === "library"
+              ? "bg-white text-teal-800 shadow-xs"
+              : "text-slate-600"
+          }`}
+        >
+          Danh sách ({items.length})
+        </button>
       </div>
 
       {toast && (
-        <div className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-2.5 text-sm text-teal-800 font-medium flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-teal-600" /> {toast}
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> {toast}
         </div>
       )}
 
       {showAddForm && (
         <form
           onSubmit={handleAddWord}
-          className="rounded-2xl bg-white border border-teal-200 p-5 space-y-3"
+          className="rounded-2xl bg-white border border-teal-300 p-4 space-y-3"
         >
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Sparkles className="w-4 h-4 text-teal-600" /> Thêm từ vựng vào bộ thẻ SRS
-          </div>
-          <p className="text-xs text-slate-500">
-            Chỉ cần nhập từ tiếng Anh — nếu bỏ trống nghĩa, hệ thống sẽ tự nhờ AI điền phiên âm IPA, nghĩa tiếng Việt và câu ví dụ công sở.
+          <p className="text-sm font-bold text-slate-900">
+            Thêm từ tiếng Anh muốn học
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              value={newWord}
-              onChange={(e) => setNewWord(e.target.value)}
-              placeholder="Ví dụ: reimbursement, streamline, prior to..."
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-            <input
-              type="text"
-              value={newMeaning}
-              onChange={(e) => setNewMeaning(e.target.value)}
-              placeholder="Nghĩa tiếng Việt (có thể để trống để AI tự điền)"
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
+          <input
+            type="text"
+            required
+            value={newWord}
+            onChange={(e) => setNewWord(e.target.value)}
+            placeholder="Nhập từ tiếng Anh (ví dụ: ticket, hotel...)"
+            className="w-full min-h-[46px] rounded-xl border border-slate-300 px-3.5 text-base"
+          />
+          <input
+            type="text"
+            value={newMeaning}
+            onChange={(e) => setNewMeaning(e.target.value)}
+            placeholder="Nghĩa tiếng Việt (bỏ trống AI sẽ tự điền)"
+            className="w-full min-h-[46px] rounded-xl border border-slate-300 px-3.5 text-base"
+          />
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              className="flex-1 min-h-[44px] rounded-xl bg-slate-100 text-sm font-semibold text-slate-700"
             >
-              Hủy
+              Đóng
             </button>
             <button
               type="submit"
               disabled={addingWord}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-600 text-white text-sm font-bold"
             >
-              {addingWord && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {addingWord ? "Đang xử lý..." : "Lưu vào SRS"}
+              {addingWord && <Loader2 className="w-4 h-4 animate-spin" />}
+              Lưu từ
             </button>
           </div>
         </form>
       )}
 
-      {/* FLASHCARD REVIEW MODE */}
+      {/* SIMPLE, ZERO-OVERLAP MOBILE FLASHCARD */}
       {mode === "flashcard" && (
-        <div className="max-w-2xl mx-auto space-y-4">
+        <div className="space-y-4">
           {!activeCard ? (
-            <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center space-y-3">
+            <div className="rounded-3xl bg-white border border-slate-200 p-8 text-center space-y-3">
               <CheckCircle2 className="w-12 h-12 text-teal-600 mx-auto" />
               <h2 className="text-xl font-bold text-slate-900">
-                Xuất sắc! Bạn đã ôn hết thẻ đến hạn hôm nay.
+                Bạn đã học xong toàn bộ từ hôm nay!
               </h2>
               <p className="text-sm text-slate-600">
-                Hệ thống SM-2 đã xếp lịch ôn tiếp theo tối ưu trí nhớ dài hạn. Bạn có thể chuyển sang Kho từ hoặc luyện Listening/Reading ngay.
+                Hệ thống đã hẹn lịch nhắc ôn lại vào các ngày tới để bạn không bị quên.
               </p>
               <button
                 type="button"
                 onClick={() => setMode("library")}
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold px-5 py-2.5 mt-2"
+                className="btn-3d-teal min-h-[48px] rounded-2xl text-white text-sm font-bold px-6 py-3"
               >
-                <BookOpen className="w-4 h-4" /> Xem toàn bộ kho từ
+                Xem danh sách {items.length} từ
               </button>
             </div>
           ) : (
             <>
-              {/* True 3D Flip Perspective Flashcard */}
-              <div className="perspective-1200">
-                <div
-                  className={`flip-card-inner min-h-[360px] ${
-                    flipped ? "is-flipped" : ""
-                  }`}
-                >
-                  {/* FRONT FACE (English Word) */}
-                  <div
-                    onClick={() => {
-                      playSfx("flip");
-                      setFlipped(true);
-                    }}
-                    className="flip-card-face absolute inset-0 rounded-3xl bg-gradient-to-br from-white via-white to-teal-50/70 border-2 border-slate-200 hover:border-teal-400 shadow-lg shadow-slate-900/5 p-6 sm:p-8 flex flex-col justify-between cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="px-3 py-1 rounded-full bg-teal-50 border border-teal-200/70 text-teal-800 font-semibold">
-                        {activeCard.topic}
-                      </span>
-                      <span className="font-mono-num">
-                        Còn lại: {dueQueue.length} thẻ • Lần ôn:{" "}
-                        {activeCard.repetitions}
-                      </span>
-                    </div>
+              <div
+                key={activeCard.id}
+                className="rounded-3xl bg-white border-2 border-slate-200 p-6 shadow-sm space-y-5 animate-enter"
+              >
+                {/* Topic & Counter */}
+                <div className="flex items-center justify-between text-xs">
+                  <span className="px-3 py-1 rounded-full bg-teal-50 text-teal-800 font-bold">
+                    {activeCard.topic}
+                  </span>
+                  <span className="font-mono-num text-slate-500">
+                    Còn {dueQueue.length} từ
+                  </span>
+                </div>
 
-                    <div className="text-center my-6 space-y-3">
-                      <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-                        Chạm vào thẻ để lật 3D
-                      </p>
-                      <h2 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
-                        {activeCard.word}
-                      </h2>
-                      <div className="flex items-center justify-center gap-2.5 text-sm text-slate-600">
-                        {activeCard.ipa && (
-                          <span className="font-mono-num text-teal-700 font-medium">
-                            {activeCard.ipa}
-                          </span>
-                        )}
-                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-xs font-medium">
-                          {activeCard.part_of_speech}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakWord(activeCard.word);
-                          }}
-                          aria-label="Nghe phát âm từ vựng"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold"
-                        >
-                          <Volume2 className="w-3.5 h-3.5" /> Nghe
-                        </button>
-                      </div>
-                    </div>
+                {/* Big Word + IPA + Guaranteed Working Speaker Button */}
+                <div className="text-center py-3 space-y-3">
+                  <h2 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
+                    {activeCard.word}
+                  </h2>
 
-                    <div className="flex justify-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playSfx("flip");
-                          setFlipped(true);
-                        }}
-                        className="btn-3d-teal inline-flex items-center gap-2 rounded-xl text-white text-sm font-semibold px-6 py-3"
-                      >
-                        <RotateCw className="w-4 h-4" /> Lật thẻ xem nghĩa (Space)
-                      </button>
-                    </div>
+                  <div className="flex items-center justify-center gap-2 text-base">
+                    {activeCard.ipa && (
+                      <span className="font-mono-num text-teal-700 font-semibold">
+                        {activeCard.ipa}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold">
+                      {activeCard.part_of_speech}
+                    </span>
                   </div>
 
-                  {/* BACK FACE (Meaning + TOEIC Context) */}
-                  <div className="flip-card-face flip-card-back absolute inset-0 rounded-3xl bg-gradient-to-br from-teal-50/70 via-white to-white border-2 border-teal-500 shadow-xl shadow-teal-900/10 p-6 sm:p-8 flex flex-col justify-between">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-bold text-slate-900 text-sm">
-                        {activeCard.word}{" "}
-                        <span className="font-mono-num font-normal text-teal-700">
-                          {activeCard.ipa}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSfx("flip");
-                          setFlipped(false);
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-teal-700"
-                      >
-                        <RotateCw className="w-3.5 h-3.5" /> Lật lại
-                      </button>
+                  {/* GIANT SPEAKER BUTTON - Easy to tap with 1 thumb */}
+                  <div className="pt-2 flex justify-center gap-2">
+                    <SpeakerButton
+                      text={activeCard.word}
+                      rate={0.9}
+                      variant="primary"
+                      label="Nghe đọc từ này"
+                      className="w-full sm:w-auto"
+                    />
+                  </div>
+                </div>
+
+                {/* Meaning & Example Section */}
+                {!revealed ? (
+                  <button
+                    type="button"
+                    onClick={() => setRevealed(true)}
+                    className="btn-3d-teal w-full min-h-[52px] rounded-2xl text-white font-bold text-base inline-flex items-center justify-center gap-2"
+                  >
+                    <Eye className="w-5 h-5" /> Chạm để xem nghĩa tiếng Việt
+                  </button>
+                ) : (
+                  <div className="border-t border-slate-200 pt-5 space-y-4 animate-enter">
+                    <div className="text-center">
+                      <p className="text-xs uppercase font-bold text-slate-400">
+                        Nghĩa tiếng Việt
+                      </p>
+                      <p className="text-2xl font-extrabold text-teal-800 mt-1">
+                        {activeCard.meaning_vi}
+                      </p>
                     </div>
 
-                    <div className="my-4 space-y-4">
-                      <div className="text-center">
-                        <span className="text-[11px] uppercase tracking-wider font-bold text-teal-600">
-                          Nghĩa tiếng Việt
-                        </span>
-                        <p className="text-2xl sm:text-3xl font-extrabold text-teal-900 mt-1">
-                          {activeCard.meaning_vi}
-                        </p>
-                      </div>
-
-                      {activeCard.example_en && (
-                        <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm sm:text-base font-medium text-slate-900">
-                              &ldquo;{activeCard.example_en}&rdquo;
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => speakWord(activeCard.example_en)}
-                              aria-label="Nghe câu ví dụ"
-                              className="p-2 rounded-xl bg-white border border-slate-200 text-teal-700 hover:bg-teal-50 shrink-0"
-                            >
-                              <Volume2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                    {activeCard.example_en && (
+                      <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <p className="text-sm sm:text-base font-semibold text-slate-900">
+                            {activeCard.example_en}
+                          </p>
                           {activeCard.example_vi && (
                             <p className="text-xs sm:text-sm text-slate-600">
                               {activeCard.example_vi}
                             </p>
                           )}
                         </div>
-                      )}
-                    </div>
-
-                    <p className="text-center text-xs text-slate-500">
-                      Chọn mức độ nhớ bên dưới (hoặc bấm phím 1 – 4) để lên lịch ôn SM-2
-                    </p>
+                        <SpeakerButton
+                          text={activeCard.example_en}
+                          rate={0.9}
+                          variant="icon"
+                          label="Nghe câu ví dụ"
+                        />
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Tactile 3D SM-2 Rating Buttons */}
-              {flipped && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 animate-enter">
+              {/* 2x2 Large Thumb Rating Buttons */}
+              {revealed && (
+                <div className="grid grid-cols-2 gap-2.5 animate-enter">
                   <button
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleRate(1)}
-                    className="btn-3d-surface rounded-2xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-800 p-3 text-center"
+                    className="btn-3d-surface min-h-[56px] rounded-2xl border border-red-200 bg-red-50 text-red-800 px-3 py-2.5 text-center"
                   >
-                    <p className="text-sm font-bold">1. Quên</p>
-                    <p className="text-[11px] opacity-80">Ôn sau 10 phút</p>
+                    <p className="text-base font-bold">Chưa nhớ</p>
+                    <p className="text-xs opacity-80">Học lại sau 10 phút</p>
                   </button>
                   <button
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleRate(2)}
-                    className="btn-3d-surface rounded-2xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 p-3 text-center"
+                    className="btn-3d-surface min-h-[56px] rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 px-3 py-2.5 text-center"
                   >
-                    <p className="text-sm font-bold">2. Khó</p>
-                    <p className="text-[11px] opacity-80">Ôn lại sớm</p>
+                    <p className="text-base font-bold">Hơi khó</p>
+                    <p className="text-xs opacity-80">Ngày mai ôn lại</p>
                   </button>
                   <button
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleRate(3)}
-                    className="btn-3d-teal rounded-2xl text-white p-3 text-center"
+                    className="btn-3d-teal min-h-[56px] rounded-2xl text-white px-3 py-2.5 text-center"
                   >
-                    <p className="text-sm font-bold">3. Nhớ tốt</p>
-                    <p className="text-[11px] text-teal-100">+10 XP • Chuẩn SM-2</p>
+                    <p className="text-base font-bold">Đã nhớ</p>
+                    <p className="text-xs text-teal-100">+10 XP</p>
                   </button>
                   <button
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleRate(4)}
-                    className="btn-3d-orange rounded-2xl text-white p-3 text-center"
+                    className="btn-3d-orange min-h-[56px] rounded-2xl text-white px-3 py-2.5 text-center"
                   >
-                    <p className="text-sm font-bold">4. Rất dễ</p>
-                    <p className="text-[11px] text-orange-100">+15 XP • Giãn xa</p>
+                    <p className="text-base font-bold">Quá dễ</p>
+                    <p className="text-xs text-orange-100">+15 XP</p>
                   </button>
                 </div>
               )}
@@ -487,101 +388,73 @@ export default function VocabPage() {
         </div>
       )}
 
-      {/* VOCAB LIBRARY MODE */}
+      {/* SIMPLE WORD LIST MODE */}
       {mode === "library" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-white text-sm"
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {TOPICS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTopic(t)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    topic === t
-                      ? "bg-teal-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {t === "all" ? "Tất cả" : t}
-                </button>
-              ))}
-            </div>
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm từ tiếng Anh hoặc tiếng Việt..."
+              className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-slate-200 bg-white text-base"
+            />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredItems.map((item) => {
-              const status = getMasteryStatus(item);
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-xl bg-white border border-slate-200 p-4 space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">
-                          {item.word}
-                        </span>
-                        <span className="text-xs font-mono-num text-teal-700">
-                          {item.ipa}
-                        </span>
-                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {item.part_of_speech}
-                        </span>
-                      </div>
-                      <p className="text-sm font-medium text-teal-800 mt-0.5">
-                        {item.meaning_vi}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => speakWord(item.word)}
-                        aria-label={`Nghe phát âm ${item.word}`}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-teal-50 hover:text-teal-700"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
-                      <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                          status === "mastered"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : status === "learning"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {status === "mastered"
-                          ? "Thành thạo"
-                          : status === "learning"
-                            ? `Ôn ${item.interval_days}d`
-                            : "Mới"}
-                      </span>
-                    </div>
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {TOPICS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTopic(t)}
+                className={`shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold ${
+                  topic === t
+                    ? "bg-teal-600 text-white"
+                    : "bg-white border border-slate-200 text-slate-700"
+                }`}
+              >
+                {t === "all" ? "Tất cả" : t}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2.5">
+            {filteredItems.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-white border border-slate-200 p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-base font-extrabold text-slate-900">
+                      {item.word}
+                    </span>
+                    <span className="text-xs font-mono-num text-teal-700">
+                      {item.ipa}
+                    </span>
                   </div>
+                  <p className="text-sm font-semibold text-teal-800">
+                    {item.meaning_vi}
+                  </p>
                   {item.example_en && (
-                    <p className="text-xs text-slate-600 italic">
+                    <p className="text-xs text-slate-500 truncate">
                       {item.example_en}
                     </p>
                   )}
                 </div>
-              );
-            })}
+
+                <SpeakerButton
+                  text={item.word}
+                  rate={0.9}
+                  variant="icon"
+                  label={`Nghe từ ${item.word}`}
+                />
+              </div>
+            ))}
           </div>
         </div>
       )}
     </div>
   );
 }
-

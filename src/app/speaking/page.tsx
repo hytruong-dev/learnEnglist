@@ -16,6 +16,7 @@ import {
 import { SceneIllustration } from "@/components/SceneIllustration";
 import { ToeicAudioPlayer } from "@/components/ToeicAudioPlayer";
 import { triggerCelebration } from "@/lib/fx";
+import { SpeakerButton } from "@/lib/speak";
 import type {
   SpeakingEvaluation,
   SpeakingTaskType,
@@ -437,8 +438,22 @@ export default function SpeakingPage() {
                 <SceneIllustration sceneType={activePrompt.scene_type} />
               )}
 
-              <div className="rounded-xl bg-teal-50/50 border border-teal-200/80 p-4 text-sm text-slate-900 whitespace-pre-line leading-relaxed font-medium">
-                {activePrompt.prompt_en}
+              <div className="rounded-2xl bg-teal-50/50 border border-teal-200/80 p-4 space-y-3">
+                <p className="text-sm sm:text-base text-slate-900 whitespace-pre-line leading-relaxed font-medium">
+                  {activePrompt.prompt_en}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <SpeakerButton
+                    text={activePrompt.prompt_en}
+                    rate={0.8}
+                    label="Nghe đọc mẫu chậm (0.8x)"
+                  />
+                  <SpeakerButton
+                    text={activePrompt.prompt_en}
+                    rate={1.0}
+                    label="Nghe chuẩn (1x)"
+                  />
+                </div>
               </div>
 
               {/* Recorder Controls */}
