@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, getProfile, updateProfile } from "@/lib/db";
+import { ensureHydratedFromCloud, persistDbToCloud } from "@/lib/cloud-store";
 import { getTotalWeeksForLevel } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,9 @@ const profilePatchSchema = z.object({
 });
 
 export async function GET() {
-  return NextResponse.json({ profile: getProfile() });
+  const db = getDb();
+  await ensureHydratedFromCloud(false, db);
+  return NextResponse.json({ profile: getProfile(db) });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -25,6 +28,7 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const parsed = profilePatchSchema.parse(body);
     const db = getDb();
+    await ensureHydratedFromCloud(true, db);
     const current = getProfile(db);
 
     let computedTargetDate = parsed.target_date;
@@ -48,6 +52,7 @@ export async function PATCH(req: NextRequest) {
       },
       db
     );
+    await persistDbToCloud(db);
     return NextResponse.json({ profile: updated });
   } catch (error) {
     return NextResponse.json(

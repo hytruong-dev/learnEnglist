@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, listVocab } from "@/lib/db";
+import { ensureHydratedFromCloud, persistDbToCloud } from "@/lib/cloud-store";
 import { enrichVocabWithAi } from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +18,14 @@ const createVocabSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
+  const db = getDb();
+  await ensureHydratedFromCloud(false, db);
   const { searchParams } = new URL(req.url);
   const topic = searchParams.get("topic") || undefined;
   const dueOnly = searchParams.get("due") === "true";
   const search = searchParams.get("q") || undefined;
 
-  const items = listVocab({ topic, dueOnly, search });
+  const items = listVocab({ topic, dueOnly, search }, db);
   return NextResponse.json({ items });
 }
 
@@ -31,6 +34,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = createVocabSchema.parse(body);
     const db = getDb();
+    await ensureHydratedFromCloud(true, db);
 
     let ipa = parsed.ipa ?? "";
     let pos = parsed.part_of_speech ?? "word";
@@ -70,6 +74,7 @@ export async function POST(req: NextRequest) {
     const saved = db
       .prepare("SELECT * FROM vocab_items WHERE word = ?")
       .get(parsed.word);
+    await persistDbToCloud(db);
     return NextResponse.json(
       { item: saved, id: Number(res.lastInsertRowid) },
       { status: 201 }

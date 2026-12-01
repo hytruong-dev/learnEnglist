@@ -6,6 +6,7 @@ import {
   logStudySession,
   updateProfile,
 } from "@/lib/db";
+import { ensureHydratedFromCloud, persistDbToCloud } from "@/lib/cloud-store";
 import { evaluateSpeakingWithAi } from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
     const audioFile = formData.get("audio");
 
     const db = getDb();
+    await ensureHydratedFromCloud(true, db);
     const prompts = listSwPrompts("speaking", db);
     const prompt = prompts.find((p) => p.id === promptId);
     if (!prompt) {
@@ -81,6 +83,7 @@ export async function POST(req: NextRequest) {
       },
       db
     );
+    await persistDbToCloud(db);
 
     return NextResponse.json({ evaluation, profile: updatedProfile });
   } catch (error) {

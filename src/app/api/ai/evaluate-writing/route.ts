@@ -7,6 +7,7 @@ import {
   logStudySession,
   updateProfile,
 } from "@/lib/db";
+import { ensureHydratedFromCloud, persistDbToCloud } from "@/lib/cloud-store";
 import { evaluateWritingWithAi } from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
       evalWritingSchema.parse(body);
 
     const db = getDb();
+    await ensureHydratedFromCloud(true, db);
     const prompts = listSwPrompts("writing", db);
     const prompt = prompts.find((p) => p.id === promptId);
     if (!prompt) {
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
       },
       db
     );
+    await persistDbToCloud(db);
 
     return NextResponse.json({ evaluation, profile: updatedProfile });
   } catch (error) {

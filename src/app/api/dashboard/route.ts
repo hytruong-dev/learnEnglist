@@ -8,6 +8,7 @@ import {
   listSwSubmissions,
   listVocab,
 } from "@/lib/db";
+import { ensureHydratedFromCloud, isCloudSyncEnabled } from "@/lib/cloud-store";
 import { isGeminiConfigured } from "@/lib/gemini";
 import { buildDailyPlan, buildRoadmap } from "@/lib/roadmap";
 import { getMasteryStatus } from "@/lib/srs";
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const db = getDb();
+    await ensureHydratedFromCloud(false, db);
     const profile = getProfile(db);
     const todayBySkill = getTodayMinutesBySkill(db);
     const dailyPlan = buildDailyPlan(profile.daily_minutes_goal, todayBySkill);
@@ -33,7 +35,7 @@ export async function GET() {
       (v) => v.next_review_at <= nowIso
     ).length;
     const masteredVocabCount = allVocab.filter(
-      (v) => getMasteryStatus(v) === "mastered"
+      (v) => v.repetitions >= 1 || getMasteryStatus(v) === "mastered"
     ).length;
 
     const todayTotalMinutes = Object.values(todayBySkill).reduce(
@@ -60,6 +62,7 @@ export async function GET() {
       recentSpeaking,
       recentWriting,
       aiConfigured: isGeminiConfigured(),
+      cloudEnabled: isCloudSyncEnabled(),
     });
   } catch (error) {
     console.error("Dashboard GET error:", error);

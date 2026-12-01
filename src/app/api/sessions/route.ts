@@ -6,6 +6,7 @@ import {
   getTodayMinutesBySkill,
   logStudySession,
 } from "@/lib/db";
+import { ensureHydratedFromCloud, persistDbToCloud } from "@/lib/cloud-store";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ const sessionSchema = z.object({
 
 export async function GET() {
   const db = getDb();
+  await ensureHydratedFromCloud(false, db);
   const rows = db
     .prepare("SELECT * FROM study_sessions ORDER BY created_at DESC LIMIT 30")
     .all();
@@ -29,7 +31,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = sessionSchema.parse(body);
     const db = getDb();
+    await ensureHydratedFromCloud(true, db);
     const session = logStudySession(parsed, db);
+    await persistDbToCloud(db);
     const profile = getProfile(db);
     const todayBySkill = getTodayMinutesBySkill(db);
     return NextResponse.json({ session, profile, todayBySkill });

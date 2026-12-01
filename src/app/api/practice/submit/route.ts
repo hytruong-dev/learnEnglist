@@ -6,6 +6,7 @@ import {
   logStudySession,
   updateProfile,
 } from "@/lib/db";
+import { ensureHydratedFromCloud, persistDbToCloud } from "@/lib/cloud-store";
 import type { PracticeQuestion } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
     const { setId, answers, durationSeconds = 180 } = submitSchema.parse(body);
 
     const db = getDb();
+    await ensureHydratedFromCloud(true, db);
     const row = db
       .prepare("SELECT * FROM practice_sets WHERE id = ?")
       .get(setId) as unknown as Record<string, unknown> | undefined;
@@ -95,6 +97,7 @@ export async function POST(req: NextRequest) {
       },
       db
     );
+    await persistDbToCloud(db);
 
     return NextResponse.json({
       correctCount,
